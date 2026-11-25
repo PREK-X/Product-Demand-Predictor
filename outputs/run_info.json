@@ -1,0 +1,54 @@
+{
+  "config": {
+    "DATA_PATH": "amz_uk_processed_data.csv",
+    "QUICK_RUN": false,
+    "SEED": 42,
+    "SAMPLE_N": 200000,
+    "DROP_ZEROS": true,
+    "HIGH_DEMAND_THRESHOLD": 200,
+    "TEST_SIZE": 0.2,
+    "CV_FOLDS": 5,
+    "N_ITER": 12,
+    "TUNE_THRESHOLD": true,
+    "XGB_ON_GPU": true
+  },
+  "data": {
+    "quick_run": false,
+    "rows_loaded": 2222742,
+    "duplicates_removed": 0,
+    "bad_price_removed": 18,
+    "rows_after_cleaning": 2222724,
+    "share_bought_zero": 0.9274246375168487,
+    "rows_used": 161315,
+    "positive_rate": 0.33190341877692714,
+    "drop_zeros": true,
+    "threshold": 200,
+    "baseline": {
+      "accuracy_majority_class": 0.668102780274618,
+      "precision_all_positive": 0.331897219725382,
+      "recall_all_positive": 1.0,
+      "f1_all_positive": 0.49838263014591233,
+      "roc_auc": 0.5,
+      "pr_auc": 0.331897219725382
+    }
+  },
+  "split": {
+    "train_rows": 129052,
+    "test_rows": 32263,
+    "train_positive_rate": 0.3319049685398134,
+    "test_positive_rate": 0.331897219725382
+  },
+  "versions": {
+    "python": "3.14.8",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "lightgbm": "4.7.0"
+  },
+  "n_features": {
+    "A": 37,
+    "B": 41
+  },
+  "best_model_experiment_B": "XGBoost"
+}

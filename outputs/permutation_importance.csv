@@ -1,0 +1,9 @@
+column,pr_auc_drop,std
+category,0.2893,0.0014
+reviews,0.1166,0.0011
+price,0.0228,0.0006
+stars,0.0047,0.0003
+title_len,0.0045,0.0004
+title_digits,0.0044,0.0002
+title_words,0.0034,0.0005
+title_caps_ratio,0.0026,0.0003

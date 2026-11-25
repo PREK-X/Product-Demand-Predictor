@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon UK Demand Predictor</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6678; --line:#dfe3ea; --accent:#2f5fd0;
+          --good:#1a7f4b; --goodbg:#e4f5ec; --warn:#a15c00; --warnbg:#fff1db; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151b; --card:#1b2029; --text:#e8ebf1; --muted:#9aa3b5; --line:#2b3240; --accent:#7ea2ff;
+            --good:#5fd39a; --goodbg:#16342a; --warn:#ffc266; --warnbg:#3a2c12; --bad:#ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding:28px 20px 8px; max-width:980px; margin:0 auto; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:980px; margin:0 auto; padding:12px 20px 48px; display:grid; gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  .modes { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+  .mode { border:1px solid var(--line); border-radius:10px; padding:12px 14px; cursor:pointer; display:block; }
+  .mode input { margin-right:8px; }
+  .mode.active { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .mode small { display:block; color:var(--muted); margin-top:2px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .full { grid-column:1 / -1; }
+  label.f { display:block; font-weight:600; font-size:14px; margin-bottom:4px; }
+  input[type=text], input[type=number], select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+          background:var(--bg); color:var(--text); font:inherit; }
+  .hint { color:var(--muted); font-size:13px; margin-top:3px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:11px 18px; font:inherit; font-weight:600; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.6; cursor:wait; }
+  .err { color:var(--bad); margin-top:10px; min-height:1.2em; }
+  #result { display:none; }
+  .verdict { display:inline-block; padding:4px 12px; border-radius:999px; font-weight:700; font-size:14px; }
+  .verdict.high { background:var(--goodbg); color:var(--good); }
+  .verdict.low { background:var(--warnbg); color:var(--warn); }
+  .big { font-size:44px; font-weight:800; line-height:1.1; margin:8px 0 2px; }
+  .bar { position:relative; height:14px; background:var(--line); border-radius:999px; margin:16px 0 6px; }
+  .bar .fill { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:var(--accent); }
+  .bar .mark { position:absolute; top:-5px; bottom:-5px; width:2px; background:var(--text); }
+  .barlabels { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+  .note { color:var(--muted); font-size:14px; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { fill:var(--muted); font-size:11px; }
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px; margin-top:8px; }
+  .metrics div { border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .metrics b { display:block; font-size:18px; }
+  ul.limits { margin:8px 0 0 18px; padding:0; color:var(--muted); }
+  code { background:var(--bg); padding:1px 5px; border-radius:4px; }
+  @media (max-width:640px) { .grid, .modes { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Amazon UK Demand Predictor</h1>
+  <p>Will this product sell 200 or more units a month? A machine learning model trained on 161,315 Amazon UK listings (Oct 2023).</p>
+</header>
+<main>
+
+<section class="card">
+  <h2>1. Predict one product</h2>
+  <div class="modes" id="modes">
+    <label class="mode active" data-mode="A"><input type="radio" name="mode" value="A" checked>
+      <b>Before listing</b><small>Uses title, category and price only. Works for a new product.</small></label>
+    <label class="mode" data-mode="B"><input type="radio" name="mode" value="B">
+      <b>Already on sale</b><small>Also uses star rating and review count. More accurate, but needs existing reviews.</small></label>
+  </div>
+  <div class="grid">
+    <div class="full"><label class="f" for="title">Product title</label>
+      <input type="text" id="title" maxlength="500" placeholder="e.g. Organic Green Tea Bags, 100 Count, Pack of 2"></div>
+    <div><label class="f" for="category">Category</label><select id="category"></select>
+      <div class="hint" id="typical"></div></div>
+    <div><label class="f" for="price">Price (GBP)</label>
+      <input type="number" id="price" min="0.01" step="0.01" value="12.99"></div>
+    <div class="b-only" style="display:none"><label class="f" for="stars">Star rating (0 = no rating yet)</label>
+      <input type="number" id="stars" min="0" max="5" step="0.1" value="4.4"></div>
+    <div class="b-only" style="display:none"><label class="f" for="reviews">Number of reviews</label>
+      <input type="number" id="reviews" min="0" step="1" value="250"></div>
+  </div>
+  <p style="margin:16px 0 0"><button id="go">Predict demand</button></p>
+  <div class="err" id="err" role="alert"></div>
+</section>
+
+<section class="card" id="result">
+  <h2>Result</h2>
+  <span class="verdict" id="verdict"></span>
+  <div class="big" id="scoreText"></div>
+  <div class="note">High-demand score. It is a ranking score, not an exact chance of selling.</div>
+  <div class="bar"><div class="fill" id="fill"></div><div class="mark" id="mark"></div></div>
+  <div class="barlabels"><span>0%</span><span id="thrLabel"></span><span>100%</span></div>
+  <h2 style="margin-top:22px">What if the price changes?</h2>
+  <svg id="chart" viewBox="0 0 640 240" role="img" aria-label="Score for different prices"></svg>
+  <div class="note" id="whatifNote"></div>
+</section>
+
+<section class="card">
+  <h2>2. Score a whole list (CSV)</h2>
+  <p class="note" style="margin-top:0">Columns needed: <code>title</code>, <code>category</code>, <code>price</code>.
+     For “Already on sale” also <code>stars</code> and <code>reviews</code>. The model chosen above is used.
+     You get the same file back with a score and a prediction for every row.</p>
+  <input type="file" id="file" accept=".csv,text/csv">
+  <p style="margin:12px 0 0"><button class="secondary" id="goBatch">Score the file</button></p>
+  <div class="err" id="batchErr" role="alert"></div>
+  <div class="note" id="batchOk"></div>
+</section>
+
+<section class="card">
+  <h2>About this model</h2>
+  <p class="note" style="margin-top:0">XGBoost classifier. “High-demand” means Amazon showed 200 or more units bought in the past month.
+     Scores below come from the 20% of listings the model never saw during training.</p>
+  <div class="metrics" id="metrics"></div>
+  <ul class="limits">
+    <li>Trained only on listings where Amazon shows a sales figure (about 7% of all listings). The model says nothing about products without one.</li>
+    <li>It is a screening aid, not a promise. Listing details alone are a weak signal: about half of the “high-demand” calls in “Before listing” mode are wrong.</li>
+    <li>The data is one snapshot from October 2023. Prices, categories and competition have changed since then.</li>
+    <li>The price chart shows how the model reacts, not what would really happen to your sales.</li>
+  </ul>
+</section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let META = null, mode = "A";
+
+function pct(x) { return (x * 100).toFixed(1) + "%"; }
+function money(x) { return "£" + Number(x).toFixed(2); }
+
+async function init() {
+  try {
+    META = await (await fetch("/api/meta")).json();
+  } catch (e) { $("err").textContent = "Could not reach the server."; return; }
+  const sel = $("category");
+  META.categories.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
+  sel.addEventListener("change", updateTypical);
+  updateTypical();
+  renderMetrics();
+}
+
+function updateTypical() {
+  const c = $("category").value, t = META.typical_price[c];
+  $("typical").textContent = t ? "Typical price in this category: " + money(t) : "";
+}
+
+function renderMetrics() {
+  const box = $("metrics"); box.innerHTML = "";
+  [["A", "Before listing"], ["B", "Already on sale"]].forEach(([k, label]) => {
+    const m = META.models[k]; if (!m) return;
+    const d = document.createElement("div");
+    d.innerHTML = "<span class='note'>" + label + "</span>" +
+      "<b>PR-AUC " + m.metrics.pr_auc.toFixed(3) + "</b>" +
+      "<span class='note'>ROC-AUC " + m.metrics.roc_auc.toFixed(3) + "<br>Precision " + m.metrics.precision.toFixed(2) +
+      ", recall " + m.metrics.recall.toFixed(2) + "</span>";
+    box.appendChild(d);
+  });
+  const d = document.createElement("div");
+  d.innerHTML = "<span class='note'>Guessing baseline</span><b>PR-AUC " + META.base_rate.toFixed(3) + "</b>" +
+    "<span class='note'>Share of high-demand products in the test set</span>";
+  box.appendChild(d);
+}
+
+document.querySelectorAll("input[name=mode]").forEach(r => r.addEventListener("change", () => {
+  mode = r.value;
+  document.querySelectorAll(".mode").forEach(l => l.classList.toggle("active", l.dataset.mode === mode));
+  document.querySelectorAll(".b-only").forEach(e => e.style.display = mode === "B" ? "" : "none");
+  $("result").style.display = "none";
+}));
+
+function drawChart(points, thr, current) {
+  const W = 640, H = 240, L = 46, R = 14, T = 12, B = 34;
+  const xs = points.map(p => p.price), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const X = v => L + (v - x0) / (x1 - x0 || 1) * (W - L - R);
+  const Y = v => T + (1 - v) * (H - T - B);
+  let s = "";
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => {
+    s += "<line x1='" + L + "' x2='" + (W - R) + "' y1='" + Y(v) + "' y2='" + Y(v) + "' stroke='currentColor' opacity='.12'/>";
+    s += "<text x='" + (L - 6) + "' y='" + (Y(v) + 4) + "' text-anchor='end'>" + Math.round(v * 100) + "%</text>";
+  });
+  s += "<line x1='" + L + "' x2='" + (W - R) + "' y1='" + Y(thr) + "' y2='" + Y(thr) + "' stroke='currentColor' stroke-dasharray='5 4' opacity='.6'/>";
+  s += "<text x='" + (W - R) + "' y='" + (Y(thr) - 5) + "' text-anchor='end'>cut-off " + pct(thr) + "</text>";
+  const path = points.map((p, i) => (i ? "L" : "M") + X(p.price).toFixed(1) + " " + Y(p.score).toFixed(1)).join(" ");
+  s += "<path d='" + path + "' fill='none' stroke='var(--accent)' stroke-width='2.5'/>";
+  points.forEach(p => { s += "<circle cx='" + X(p.price).toFixed(1) + "' cy='" + Y(p.score).toFixed(1) + "' r='3' fill='var(--accent)'/>"; });
+  s += "<circle cx='" + X(current.price).toFixed(1) + "' cy='" + Y(current.score).toFixed(1) + "' r='6' fill='none' stroke='currentColor' stroke-width='2'/>";
+  [points[0], points[5], points[10]].forEach(p => {
+    s += "<text x='" + X(p.price).toFixed(1) + "' y='" + (H - 12) + "' text-anchor='middle'>" + money(p.price) + "</text>";
+  });
+  $("chart").innerHTML = s;
+}
+
+$("go").addEventListener("click", async () => {
+  $("err").textContent = "";
+  const body = { mode, title: $("title").value, category: $("category").value, price: $("price").value,
+                 stars: $("stars").value, reviews: $("reviews").value };
+  $("go").disabled = true;
+  try {
+    const r = await fetch("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) { $("err").textContent = d.error || "Something went wrong."; $("result").style.display = "none"; return; }
+    $("result").style.display = "block";
+    const v = $("verdict");
+    v.textContent = d.is_high ? "Likely high-demand (200+ a month)" : "Not likely high-demand";
+    v.className = "verdict " + (d.is_high ? "high" : "low");
+    $("scoreText").textContent = pct(d.score);
+    $("fill").style.width = Math.min(100, d.score * 100) + "%";
+    $("mark").style.left = Math.min(100, d.threshold * 100) + "%";
+    $("thrLabel").textContent = "cut-off " + pct(d.threshold);
+    const cur = d.what_if[5];
+    drawChart(d.what_if, d.threshold, cur);
+    const lo = d.what_if[0].score, hi = d.what_if[10].score;
+    $("whatifNote").textContent = "Price from " + money(d.what_if[0].price) + " to " + money(d.what_if[10].price) +
+      " moves the score from " + pct(lo) + " to " + pct(hi) + ". Typical price in this category: " + money(d.typical_price) + ".";
+  } catch (e) { $("err").textContent = "Could not reach the server."; }
+  finally { $("go").disabled = false; }
+});
+
+$("goBatch").addEventListener("click", async () => {
+  $("batchErr").textContent = ""; $("batchOk").textContent = "";
+  const f = $("file").files[0];
+  if (!f) { $("batchErr").textContent = "Please choose a CSV file first."; return; }
+  const fd = new FormData(); fd.append("file", f); fd.append("mode", mode);
+  $("goBatch").disabled = true;
+  try {
+    const r = await fetch("/api/predict_batch", { method: "POST", body: fd });
+    if (!r.ok) { const d = await r.json(); $("batchErr").textContent = d.error || "Something went wrong."; return; }
+    const blob = await r.blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "predictions.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    $("batchOk").textContent = "Done. " + r.headers.get("X-Rows") + " rows scored, " + r.headers.get("X-High") +
+      " predicted high-demand, " + r.headers.get("X-Invalid") + " invalid rows. predictions.csv was downloaded.";
+  } catch (e) { $("batchErr").textContent = "Could not reach the server."; }
+  finally { $("goBatch").disabled = false; }
+});
+
+init();
+</script>
+</body>
+</html>

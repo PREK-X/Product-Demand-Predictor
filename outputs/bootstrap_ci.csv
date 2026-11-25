@@ -1,0 +1,31 @@
+experiment,model,metric,value,ci_low,ci_high
+A: listing-only,Logistic Regression,pr_auc,0.6438,0.6346,0.6519
+A: listing-only,Logistic Regression,roc_auc,0.713,0.7063,0.7187
+A: listing-only,Logistic Regression,f1,0.5443,0.537,0.5505
+A: listing-only,Decision Tree,pr_auc,0.6339,0.6246,0.6421
+A: listing-only,Decision Tree,roc_auc,0.7093,0.703,0.7156
+A: listing-only,Decision Tree,f1,0.5388,0.5316,0.5453
+A: listing-only,Random Forest,pr_auc,0.6555,0.6468,0.6636
+A: listing-only,Random Forest,roc_auc,0.7266,0.7203,0.7323
+A: listing-only,Random Forest,f1,0.5554,0.5479,0.5622
+A: listing-only,XGBoost,pr_auc,0.6554,0.6467,0.6632
+A: listing-only,XGBoost,roc_auc,0.727,0.7208,0.7329
+A: listing-only,XGBoost,f1,0.5557,0.5479,0.5628
+A: listing-only,LightGBM,pr_auc,0.6552,0.6463,0.6631
+A: listing-only,LightGBM,roc_auc,0.7272,0.7209,0.7331
+A: listing-only,LightGBM,f1,0.5546,0.5474,0.5614
+B: listing + feedback,Logistic Regression,pr_auc,0.7221,0.7145,0.7298
+B: listing + feedback,Logistic Regression,roc_auc,0.794,0.789,0.7991
+B: listing + feedback,Logistic Regression,f1,0.625,0.6177,0.6319
+B: listing + feedback,Decision Tree,pr_auc,0.7117,0.7038,0.7192
+B: listing + feedback,Decision Tree,roc_auc,0.7832,0.7779,0.7885
+B: listing + feedback,Decision Tree,f1,0.6106,0.6034,0.6178
+B: listing + feedback,Random Forest,pr_auc,0.7309,0.7235,0.7385
+B: listing + feedback,Random Forest,roc_auc,0.8008,0.7956,0.8058
+B: listing + feedback,Random Forest,f1,0.6301,0.6233,0.6372
+B: listing + feedback,XGBoost,pr_auc,0.733,0.7252,0.7404
+B: listing + feedback,XGBoost,roc_auc,0.8027,0.7974,0.8081
+B: listing + feedback,XGBoost,f1,0.6305,0.6229,0.637
+B: listing + feedback,LightGBM,pr_auc,0.7329,0.725,0.7405
+B: listing + feedback,LightGBM,roc_auc,0.8026,0.7973,0.8079
+B: listing + feedback,LightGBM,f1,0.6298,0.6227,0.6367

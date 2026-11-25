@@ -1,0 +1,66 @@
+{
+  "A: listing-only | Logistic Regression": {
+    "C": 0.0745934328572655
+  },
+  "A: listing-only | Decision Tree": {
+    "criterion": "entropy",
+    "max_depth": 17,
+    "min_samples_leaf": 194
+  },
+  "A: listing-only | Random Forest": {
+    "max_depth": 24,
+    "max_features": "sqrt",
+    "min_samples_leaf": 13,
+    "n_estimators": 237
+  },
+  "A: listing-only | XGBoost": {
+    "colsample_bytree": 0.7760609974958406,
+    "learning_rate": 0.027832876780755886,
+    "max_depth": 7,
+    "min_child_weight": 8,
+    "n_estimators": 630,
+    "reg_lambda": 0.25056318905062314,
+    "subsample": 0.7564242430292963
+  },
+  "A: listing-only | LightGBM": {
+    "colsample_bytree": 0.9754210836063001,
+    "learning_rate": 0.020042223247282085,
+    "min_child_samples": 69,
+    "n_estimators": 476,
+    "num_leaves": 47,
+    "reg_lambda": 0.5012686302434877,
+    "subsample": 0.8099025726528951
+  },
+  "B: listing + feedback | Logistic Regression": {
+    "C": 0.0745934328572655
+  },
+  "B: listing + feedback | Decision Tree": {
+    "criterion": "entropy",
+    "max_depth": 17,
+    "min_samples_leaf": 194
+  },
+  "B: listing + feedback | Random Forest": {
+    "max_depth": 24,
+    "max_features": "sqrt",
+    "min_samples_leaf": 13,
+    "n_estimators": 237
+  },
+  "B: listing + feedback | XGBoost": {
+    "colsample_bytree": 0.7760609974958406,
+    "learning_rate": 0.027832876780755886,
+    "max_depth": 7,
+    "min_child_weight": 8,
+    "n_estimators": 630,
+    "reg_lambda": 0.25056318905062314,
+    "subsample": 0.7564242430292963
+  },
+  "B: listing + feedback | LightGBM": {
+    "colsample_bytree": 0.7218455076693483,
+    "learning_rate": 0.026055614206180563,
+    "min_child_samples": 93,
+    "n_estimators": 291,
+    "num_leaves": 125,
+    "reg_lambda": 3.7343055642584653,
+    "subsample": 0.8439986631130484
+  }
+}

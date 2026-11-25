@@ -1,0 +1,6 @@
+# the dataset is too big for GitHub: download it from Kaggle (see README)
+amz_uk_processed_data.csv
+*.zip
+.venv/
+__pycache__/
+.ipynb_checkpoints/
