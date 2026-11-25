@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Marketplace Demand Prediction (Amazon UK, 2023)
 
 Machine Learning Fundamentals, Assignment 03. COMSATS University Islamabad, Sahiwal Campus.
@@ -40,3 +41,6 @@ Open http://127.0.0.1:5000 in your browser. You can predict one product or uploa
 - The label only exists for the 7% of listings where Amazon shows a sales figure.
 - "High-demand" here means 200+ units a month; the other class is 50 to 199.
 - Listing details alone are a weak signal. The app is a screening aid, not a guarantee.
+=======
+# Product-Demand-Predictor
+>>>>>>> f7130ce608ef6d0f99b2ec716acca13cd4101959
