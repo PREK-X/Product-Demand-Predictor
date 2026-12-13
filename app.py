@@ -2,15 +2,24 @@
 
 Run:   python app.py      then open  http://127.0.0.1:5000
 Needs: outputs/models/ (made by the notebook, section 13) and demand_features.py next to this file.
+Optional: outputs/demo_examples.csv (made by make_demo_examples.py) for the "Pick a real product" demo.
+
+What changed compared with the first version (the saved models are the SAME, nothing was retrained):
+  - Only 2 or 3 inputs are needed. The product title is optional (the model barely uses it).
+  - Hidden inputs get typical values (see DEFAULTS below).
+  - Every prediction comes with the reasons behind it (TreeSHAP from XGBoost, no extra package).
+  - Demo mode with real test-split products (true answer next to the model answer).
 """
 import io
 import json
 import sys
+import time
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
+import xgboost as xgb
 from flask import Flask, jsonify, request, send_file, send_from_directory
 
 from demand_features import FeatureBuilder, build_base_frame  # noqa: F401  (needed to load the saved models)
@@ -41,11 +50,74 @@ CATEGORIES = list(_fb.top_cats_)
 TYPICAL_PRICE = {c: round(float(_fb.cat_median_.get(c, _fb.global_median_price_)), 2) for c in CATEGORIES}
 OTHER = "Other (not in this list)"
 
+# Values used for inputs the person does not give. Title numbers = medians of the real 10,000-listing sample.
+# Stars default = median star rating of rated listings in the training data (stored in the fitted model).
+DEFAULTS = {"title_len": 131.0, "title_words": 21.0, "title_digits": 3.0, "title_caps_ratio": 0.14,
+            "stars": round(float(_fb.stars_median_), 1)}
+TITLE_COLS = ["title_len", "title_words", "title_digits", "title_caps_ratio"]
+
+# These two categories are "high-demand" for almost every listing in our data (99.2% and 92.0% in a random
+# 10,000-listing sample). That is partly an artefact of which listings show a sales figure (report, limitation 7).
+ARTEFACT_CATEGORIES = {"Health & Personal Care": "99%", "Grocery": "92%"}
+
+REVIEW_BUTTONS = [["None", 0], ["Few (~10)", 10], ["Many (~300)", 300], ["Lots (~3,000)", 3000], ["Huge (~15,000)", 15000]]
+
+EXAMPLES_PATHS = [BASE / "outputs" / "demo_examples.csv", BASE / "demo_examples.csv"]
+
+
+def load_examples():
+    for p in EXAMPLES_PATHS:
+        if p.exists():
+            ex = pd.read_csv(p)
+            need = {"title", "category", "price", "stars", "reviews", "bought", "high_demand"}
+            if need.issubset(ex.columns):
+                return ex.reset_index(drop=True)
+    return None
+
+
+EXAMPLES = load_examples()
+
+
+def make_base(df):
+    """build_base_frame, but rows with an empty title get the typical title numbers instead of zeros."""
+    base = build_base_frame(df)
+    no_title = df["title"].fillna("").astype(str).str.strip().eq("").to_numpy()
+    if no_title.any():
+        for c in TITLE_COLS:
+            base.loc[no_title, c] = DEFAULTS[c]
+    return base
+
 
 def score(mode, df):
     """Return (scores, threshold). df needs: title, category, price, stars, reviews."""
     pipe = MODELS[mode]
-    return pipe.predict_proba(build_base_frame(df))[:, 1], META["models"][mode]["threshold"]
+    return pipe.predict_proba(make_base(df))[:, 1], META["models"][mode]["threshold"]
+
+
+# ---------- reasons: TreeSHAP grouped by the input the person typed ----------
+def group_of(feature):
+    if feature.startswith("cat_"):
+        return "category"
+    if feature in ("log_price", "price_vs_cat_median"):
+        return "price"
+    if feature in ("log_reviews", "has_reviews"):
+        return "reviews"
+    if feature in ("stars", "stars_missing"):
+        return "stars"
+    return "title"
+
+
+def explain(mode, base_row):
+    """Return {input: contribution in log-odds}. Positive = pushes towards high-demand."""
+    pipe = MODELS[mode]
+    F = pipe.named_steps["features"].transform(base_row)
+    booster = pipe.named_steps["model"].get_booster()
+    contrib = booster.predict(xgb.DMatrix(F, feature_names=list(F.columns)), pred_contribs=True)[0]
+    out = {}
+    for name, v in zip(F.columns, contrib[:-1]):          # last column is the bias
+        g = group_of(name)
+        out[g] = out.get(g, 0.0) + float(v)
+    return out
 
 
 def clean_number(value, name, lo, hi):
@@ -53,9 +125,13 @@ def clean_number(value, name, lo, hi):
         x = float(value)
     except (TypeError, ValueError):
         raise ValueError(f"{name} must be a number.")
-    if not (lo <= x <= hi) or np.isnan(x):
+    if np.isnan(x) or not (lo <= x <= hi):
         raise ValueError(f"{name} must be between {lo} and {hi}.")
     return x
+
+
+def blank(v):
+    return v is None or str(v).strip() == ""
 
 
 @app.get("/")
@@ -71,9 +147,25 @@ def api_meta():
         "global_median_price": round(_fb.global_median_price_, 2),
         "target": META["target"],
         "base_rate": META["base_rate"],
+        "defaults": DEFAULTS,
+        "review_buttons": REVIEW_BUTTONS,
+        "artefact_categories": ARTEFACT_CATEGORIES,
+        "has_examples": EXAMPLES is not None,
         "models": {k: {"name": v["name"], "threshold": v["threshold"], "metrics": v["metrics"]}
                    for k, v in META["models"].items()},
     })
+
+
+@app.get("/api/examples")
+def api_examples():
+    if EXAMPLES is None:
+        return jsonify(error="demo_examples.csv not found. Run make_demo_examples.py first."), 404
+    rows = []
+    for i, r in EXAMPLES.iterrows():
+        rows.append({"id": int(i), "title": str(r["title"]), "category": str(r["category"]), "price": float(r["price"]),
+                     "stars": float(r["stars"]), "reviews": float(r["reviews"]), "bought": int(r["bought"]),
+                     "high_demand": int(r["high_demand"])})
+    return jsonify(rows)
 
 
 @app.post("/api/predict")
@@ -84,13 +176,17 @@ def api_predict():
         return jsonify(error="Unknown mode."), 400
     try:
         price = clean_number(d.get("price"), "Price", 0.01, 100000)
-        stars = clean_number(d.get("stars", 0) or 0, "Star rating", 0, 5) if mode == "B" else 0.0
-        reviews = clean_number(d.get("reviews", 0) or 0, "Number of reviews", 0, 10_000_000) if mode == "B" else 0.0
+        reviews = clean_number(0 if blank(d.get("reviews")) else d.get("reviews"), "Number of reviews", 0, 10_000_000) if mode == "B" else 0.0
+        if mode == "B":
+            if blank(d.get("stars")):
+                stars = 0.0 if reviews == 0 else DEFAULTS["stars"]      # no reviews -> no rating (as in the training data)
+            else:
+                stars = clean_number(d.get("stars"), "Star rating", 0, 5)
+        else:
+            stars = 0.0
     except ValueError as e:
         return jsonify(error=str(e)), 400
-    title = str(d.get("title", "")).strip()[:500]
-    if not title:
-        return jsonify(error="Please type the product title."), 400
+    title = str(d.get("title") or "").strip()[:500]            # optional
     category = str(d.get("category", "")).strip() or OTHER
 
     factors = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
@@ -98,10 +194,23 @@ def api_predict():
                        "price": [round(price * f, 2) for f in factors]})
     scores, thr = score(mode, df)
     s = float(scores[factors.index(1.0)])
+
+    contrib = explain(mode, make_base(df.iloc[[factors.index(1.0)]]))
+    shown = ["category", "price"] + (["reviews"] if mode == "B" else [])
+    if title:
+        shown.append("title")
+    values = {"category": category, "price": f"£{price:,.2f}", "reviews": f"{int(reviews):,}", "title": "your title"}
+    reasons = [{"input": k, "value": values[k], "contribution": contrib[k]} for k in shown]
+    reasons.sort(key=lambda r: -abs(r["contribution"]))
+    used_defaults = ["stars (typical)" if mode == "B" and blank(d.get("stars")) and reviews > 0 else None,
+                     "title (typical)" if not title else None]
     return jsonify({
         "mode": mode, "score": s, "threshold": thr, "is_high": s >= thr,
         "typical_price": TYPICAL_PRICE.get(category, round(_fb.global_median_price_, 2)),
         "what_if": [{"price": float(p), "score": float(v)} for p, v in zip(df["price"], scores)],
+        "reasons": reasons,
+        "used_defaults": [u for u in used_defaults if u],
+        "artefact": ARTEFACT_CATEGORIES.get(category),
     })
 
 
@@ -119,17 +228,26 @@ def api_predict_batch():
         return jsonify(error=f"Too many rows (max {MAX_BATCH_ROWS:,})."), 400
 
     lower = {c.lower().strip(): c for c in raw.columns}
-    need = ["title", "category", "price"] + (["stars", "reviews"] if mode == "B" else [])
+    need = ["category", "price"] + (["reviews"] if mode == "B" else [])     # title and stars are optional now
     miss = [c for c in need if c not in lower]
     if miss:
-        return jsonify(error=f"Missing columns: {', '.join(miss)}. Needed: {', '.join(need)}."), 400
+        return jsonify(error=f"Missing columns: {', '.join(miss)}. Needed: {', '.join(need)} "
+                             f"(optional: title{', stars' if mode == 'B' else ''})."), 400
 
+    n = len(raw)
+    reviews = pd.to_numeric(raw[lower["reviews"]], errors="coerce").fillna(0) if mode == "B" else pd.Series(0.0, index=raw.index)
+    if mode == "B" and "stars" in lower:
+        stars = pd.to_numeric(raw[lower["stars"]], errors="coerce")
+        stars = stars.fillna(pd.Series(np.where(reviews == 0, 0.0, DEFAULTS["stars"]), index=raw.index))
+    elif mode == "B":
+        stars = pd.Series(np.where(reviews == 0, 0.0, DEFAULTS["stars"]), index=raw.index)
+    else:
+        stars = pd.Series(0.0, index=raw.index)
     df = pd.DataFrame({
-        "title": raw[lower["title"]].fillna("").astype(str),
+        "title": raw[lower["title"]].fillna("").astype(str) if "title" in lower else pd.Series([""] * n, index=raw.index),
         "category": raw[lower["category"]].fillna(OTHER).astype(str),
         "price": pd.to_numeric(raw[lower["price"]], errors="coerce"),
-        "stars": pd.to_numeric(raw[lower["stars"]], errors="coerce").fillna(0) if mode == "B" else 0.0,
-        "reviews": pd.to_numeric(raw[lower["reviews"]], errors="coerce").fillna(0) if mode == "B" else 0.0,
+        "stars": stars, "reviews": reviews,
     })
     ok = df["price"].notna() & (df["price"] > 0)
     out = raw.copy()
@@ -148,6 +266,20 @@ def api_predict_batch():
     return resp
 
 
+def warm_up():
+    """One dummy prediction per model so the first click in the demo is fast. Prints the latency."""
+    probe = pd.DataFrame({"title": [""], "category": [CATEGORIES[0]], "price": [12.99], "stars": [4.5], "reviews": [100.0]})
+    for mode in MODELS:
+        t = time.perf_counter()
+        score(mode, probe)
+        explain(mode, make_base(probe))
+        print(f"  model {mode} ready, one prediction + reasons took {(time.perf_counter() - t) * 1000:.0f} ms")
+
+
 if __name__ == "__main__":
+    print("Loading done. Warming up...")
+    warm_up()
+    print("Demo examples:", f"{len(EXAMPLES)} real test-split products" if EXAMPLES is not None
+          else "NOT FOUND (run make_demo_examples.py to enable 'Pick a real product')")
     print("Open http://127.0.0.1:5000 in your browser (Ctrl+C to stop).")
     app.run(host="127.0.0.1", port=5000, debug=False)

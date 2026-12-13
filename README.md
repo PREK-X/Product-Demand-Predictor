@@ -1,7 +1,15 @@
-<<<<<<< HEAD
 # Marketplace Demand Prediction (Amazon UK, 2023)
 
-Machine Learning Fundamentals, Assignment 03. COMSATS University Islamabad, Sahiwal Campus.
+Machine Learning Fundamentals, Assignment 03. COMSATS University Islamabad, Wah Campus.
+
+## Team
+| Member | ID | Part |
+|---|---|---|
+| Masab | FA24-BAI-007 | Model training, tuning and comparison; web app |
+| Hanaf Yaseen | FA24-BAI-031 | Data cleaning and preprocessing |
+| Zaina | FA24-BAI-065 | EDA, visuals, evaluation, slides |
+
+Instructor: Ma'am Sania Umer. COMSATS University Islamabad, Wah Campus.
 
 Predicts whether an Amazon UK product listing is **high-demand** (200 or more units bought in the past month).
 Five models (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM) are compared in two experiments:
@@ -15,6 +23,7 @@ Five models (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGB
 | `app.py`, `static/index.html` | Web app (Flask) that predicts demand for a product or a CSV list |
 | `outputs/` | Results tables, figures and the saved models (`outputs/models/`) |
 | `requirements.txt` | Python packages |
+| `make_demo_examples.py` | Builds `outputs/demo_examples.csv` (real test-set products for the app demo) |
 
 ## Reproduce the results
 1. Download the dataset from Kaggle: **Amazon UK Products Dataset 2023** by *asaniczka*. Unzip it and put the CSV next to the notebook. The notebook expects `amz_uk_processed_data.csv`; change `DATA_PATH` if your file name is different. The dataset is not in this repository because it is about 600 MB.
@@ -31,16 +40,13 @@ Five models (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGB
 
 ## Run the web app
 After the notebook has finished (it saves the models in `outputs/models/`):
+Optional, for the demo mode with real test products: `python make_demo_examples.py` (needs the Kaggle CSV and `outputs/test_predictions.npz`).
 ```bash
 python app.py
 ```
-Open http://127.0.0.1:5000 in your browser. You can predict one product or upload a CSV with the columns
-`title`, `category`, `price` (and `stars`, `reviews` for the "Already on sale" mode).
+Open http://127.0.0.1:5000 in your browser. You can predict one product or upload a CSV with the columns `category` and `price` (plus `reviews` for the 'Already on sale' mode). `title` and `stars` are optional.
 
 ## Honest limits
 - The label only exists for the 7% of listings where Amazon shows a sales figure.
 - "High-demand" here means 200+ units a month; the other class is 50 to 199.
 - Listing details alone are a weak signal. The app is a screening aid, not a guarantee.
-=======
-# Product-Demand-Predictor
->>>>>>> f7130ce608ef6d0f99b2ec716acca13cd4101959

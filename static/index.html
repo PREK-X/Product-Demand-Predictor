@@ -6,34 +6,39 @@
 <title>Amazon UK Demand Predictor</title>
 <style>
   :root { --bg:#f6f7f9; --card:#ffffff; --text:#1d2330; --muted:#5d6678; --line:#dfe3ea; --accent:#2f5fd0;
-          --good:#1a7f4b; --goodbg:#e4f5ec; --warn:#a15c00; --warnbg:#fff1db; --bad:#b3261e; }
+          --good:#1a7f4b; --goodbg:#e4f5ec; --warn:#a15c00; --warnbg:#fff1db; --bad:#b3261e; --badbg:#fde7e5; }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#12151b; --card:#1b2029; --text:#e8ebf1; --muted:#9aa3b5; --line:#2b3240; --accent:#7ea2ff;
-            --good:#5fd39a; --goodbg:#16342a; --warn:#ffc266; --warnbg:#3a2c12; --bad:#ff8a80; }
+            --good:#5fd39a; --goodbg:#16342a; --warn:#ffc266; --warnbg:#3a2c12; --bad:#ff8a80; --badbg:#3d1a17; }
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { padding:28px 20px 8px; max-width:980px; margin:0 auto; }
+  header { padding:24px 20px 6px; max-width:980px; margin:0 auto; }
   h1 { font-size:26px; margin:0 0 4px; }
   header p { margin:0; color:var(--muted); }
   main { max-width:980px; margin:0 auto; padding:12px 20px 48px; display:grid; gap:18px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
   h2 { font-size:18px; margin:0 0 12px; }
+  h3 { font-size:15px; margin:18px 0 8px; }
   .modes { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
-  .mode { border:1px solid var(--line); border-radius:10px; padding:12px 14px; cursor:pointer; display:block; }
+  .mode { border:1px solid var(--line); border-radius:10px; padding:10px 14px; cursor:pointer; display:block; }
   .mode input { margin-right:8px; }
   .mode.active { border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
   .mode small { display:block; color:var(--muted); margin-top:2px; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   .full { grid-column:1 / -1; }
   label.f { display:block; font-weight:600; font-size:14px; margin-bottom:4px; }
-  input[type=text], input[type=number], select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+  input[type=text], input[type=number], input[type=search], select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
           background:var(--bg); color:var(--text); font:inherit; }
   .hint { color:var(--muted); font-size:13px; margin-top:3px; }
-  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:11px 18px; font:inherit; font-weight:600; cursor:pointer; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; }
   button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button.chip { background:var(--bg); color:var(--text); border:1px solid var(--line); padding:6px 12px; font-weight:500; font-size:14px; }
+  button.chip.on { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 15%, var(--bg)); color:var(--accent); font-weight:700; }
   button:disabled { opacity:.6; cursor:wait; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .err { color:var(--bad); margin-top:10px; min-height:1.2em; }
+  details { margin-top:14px; } summary { cursor:pointer; color:var(--muted); font-size:14px; }
   #result { display:none; }
   .verdict { display:inline-block; padding:4px 12px; border-radius:999px; font-weight:700; font-size:14px; }
   .verdict.high { background:var(--goodbg); color:var(--good); }
@@ -44,6 +49,20 @@
   .bar .mark { position:absolute; top:-5px; bottom:-5px; width:2px; background:var(--text); }
   .barlabels { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
   .note { color:var(--muted); font-size:14px; }
+  .banner { border-radius:8px; padding:10px 12px; margin-top:12px; font-size:14px; }
+  .banner.warn { background:var(--warnbg); color:var(--warn); }
+  .banner.truth { background:var(--bg); border:1px solid var(--line); color:var(--text); }
+  .banner.truth.ok { border-color:var(--good); } .banner.truth.wrong { border-color:var(--bad); background:var(--badbg); }
+  .why { display:grid; gap:10px; margin-top:6px; }
+  .why .line { display:grid; grid-template-columns:minmax(150px, 38%) 1fr; gap:10px; align-items:center; font-size:14px; }
+  .why .track { position:relative; height:16px; background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+  .why .zero { position:absolute; left:50%; top:-3px; bottom:-3px; width:1px; background:var(--muted); }
+  .why .seg { position:absolute; top:2px; bottom:2px; border-radius:3px; }
+  .why .seg.up { background:var(--good); left:50%; } .why .seg.down { background:var(--bad); right:50%; }
+  .why .txt b { font-weight:700; } .up-t { color:var(--good); } .down-t { color:var(--bad); }
+  .ex-list { display:grid; gap:6px; margin-top:10px; }
+  .ex-item { text-align:left; background:var(--bg); color:var(--text); border:1px solid var(--line); font-weight:400; padding:8px 12px; font-size:14px; }
+  .ex-item small { color:var(--muted); display:block; }
   svg { width:100%; height:auto; display:block; }
   svg text { fill:var(--muted); font-size:11px; }
   .metrics { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px; margin-top:8px; }
@@ -51,7 +70,7 @@
   .metrics b { display:block; font-size:18px; }
   ul.limits { margin:8px 0 0 18px; padding:0; color:var(--muted); }
   code { background:var(--bg); padding:1px 5px; border-radius:4px; }
-  @media (max-width:640px) { .grid, .modes { grid-template-columns:1fr; } }
+  @media (max-width:640px) { .grid, .modes { grid-template-columns:1fr; } .why .line { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -62,45 +81,74 @@
 <main>
 
 <section class="card">
-  <h2>1. Predict one product</h2>
+  <h2>Predict demand</h2>
   <div class="modes" id="modes">
     <label class="mode active" data-mode="A"><input type="radio" name="mode" value="A" checked>
-      <b>Before listing</b><small>Uses title, category and price only. Works for a new product.</small></label>
+      <b>Before listing</b><small>Category + price. Works for a new product.</small></label>
     <label class="mode" data-mode="B"><input type="radio" name="mode" value="B">
-      <b>Already on sale</b><small>Also uses star rating and review count. More accurate, but needs existing reviews.</small></label>
+      <b>Already on sale</b><small>Category + price + reviews. More accurate, needs a live listing.</small></label>
   </div>
+
+  <div id="demoBox" style="display:none; margin-bottom:16px">
+    <label class="f">Pick a real product (from the test set, never seen in training)</label>
+    <div class="row">
+      <button class="secondary" id="rndAny">Random product</button>
+      <button class="secondary" id="rndHigh">Random high-demand</button>
+      <button class="secondary" id="rndLow">Random not high-demand</button>
+      <button class="secondary" id="rndWrong">Model gets it wrong</button>
+    </div>
+    <input type="search" id="search" placeholder="…or type 3 letters of a title" style="margin-top:10px" autocomplete="off">
+    <div class="ex-list" id="exList"></div>
+  </div>
+
   <div class="grid">
-    <div class="full"><label class="f" for="title">Product title</label>
-      <input type="text" id="title" maxlength="500" placeholder="e.g. Organic Green Tea Bags, 100 Count, Pack of 2"></div>
     <div><label class="f" for="category">Category</label><select id="category"></select>
       <div class="hint" id="typical"></div></div>
     <div><label class="f" for="price">Price (GBP)</label>
-      <input type="number" id="price" min="0.01" step="0.01" value="12.99"></div>
-    <div class="b-only" style="display:none"><label class="f" for="stars">Star rating (0 = no rating yet)</label>
-      <input type="number" id="stars" min="0" max="5" step="0.1" value="4.4"></div>
-    <div class="b-only" style="display:none"><label class="f" for="reviews">Number of reviews</label>
-      <input type="number" id="reviews" min="0" step="1" value="250"></div>
+      <input type="number" id="price" min="0.01" step="0.01" value="12.99">
+      <div class="hint">Filled with the typical price when you change category.</div></div>
+    <div class="full b-only" style="display:none"><label class="f" for="reviews">Number of reviews</label>
+      <div class="row" id="revButtons"></div>
+      <input type="number" id="reviews" min="0" step="1" value="300" style="margin-top:8px; max-width:200px"></div>
   </div>
-  <p style="margin:16px 0 0"><button id="go">Predict demand</button></p>
+  <details>
+    <summary>Advanced (optional): product title and star rating</summary>
+    <div class="grid" style="margin-top:10px">
+      <div class="full"><label class="f" for="title">Product title</label>
+        <input type="text" id="title" maxlength="500" placeholder="Not needed. The model only uses 4 numbers from the title and they matter very little.">
+        <div class="hint" id="titleNote"></div></div>
+      <div class="b-only" style="display:none"><label class="f" for="stars">Star rating</label>
+        <input type="number" id="stars" min="0" max="5" step="0.1" placeholder="typical">
+        <div class="hint">Empty = typical value (or 0 if there are no reviews).</div></div>
+    </div>
+  </details>
+  <p style="margin:16px 0 0"><button id="go">Predict demand</button> <span class="note">Result updates when you change an input.</span></p>
   <div class="err" id="err" role="alert"></div>
 </section>
 
 <section class="card" id="result">
   <h2>Result</h2>
+  <div id="truth"></div>
   <span class="verdict" id="verdict"></span>
   <div class="big" id="scoreText"></div>
-  <div class="note">High-demand score. It is a ranking score, not an exact chance of selling.</div>
+  <div class="note">High-demand <b>score</b>. It is a ranking score, not an exact chance of selling (class weights stretch it).</div>
   <div class="bar"><div class="fill" id="fill"></div><div class="mark" id="mark"></div></div>
   <div class="barlabels"><span>0%</span><span id="thrLabel"></span><span>100%</span></div>
-  <h2 style="margin-top:22px">What if the price changes?</h2>
+  <div id="artefact"></div>
+
+  <h3>Why this score? (what pushed it up or down)</h3>
+  <div class="why" id="why"></div>
+  <div class="note" id="whyNote" style="margin-top:8px"></div>
+
+  <h3>What if the price changes?</h3>
   <svg id="chart" viewBox="0 0 640 240" role="img" aria-label="Score for different prices"></svg>
   <div class="note" id="whatifNote"></div>
 </section>
 
 <section class="card">
-  <h2>2. Score a whole list (CSV)</h2>
-  <p class="note" style="margin-top:0">Columns needed: <code>title</code>, <code>category</code>, <code>price</code>.
-     For “Already on sale” also <code>stars</code> and <code>reviews</code>. The model chosen above is used.
+  <h2>Score a whole list (CSV)</h2>
+  <p class="note" style="margin-top:0">Columns needed: <code>category</code>, <code>price</code>. For “Already on sale” also <code>reviews</code>.
+     Optional: <code>title</code>, <code>stars</code>. The mode chosen above is used.
      You get the same file back with a score and a prediction for every row.</p>
   <input type="file" id="file" accept=".csv,text/csv">
   <p style="margin:12px 0 0"><button class="secondary" id="goBatch">Score the file</button></p>
@@ -111,13 +159,15 @@
 <section class="card">
   <h2>About this model</h2>
   <p class="note" style="margin-top:0">XGBoost classifier. “High-demand” means Amazon showed 200 or more units bought in the past month.
-     Scores below come from the 20% of listings the model never saw during training.</p>
+     Scores below come from the 20% of listings the model never saw during training.
+     Importance (drop in PR-AUC when an input is shuffled): category 0.289, reviews 0.117, price 0.023, stars 0.005, each title number below 0.005.</p>
   <div class="metrics" id="metrics"></div>
   <ul class="limits">
     <li>Trained only on listings where Amazon shows a sales figure (about 7% of all listings). The model says nothing about products without one.</li>
     <li>It is a screening aid, not a promise. Listing details alone are a weak signal: about half of the “high-demand” calls in “Before listing” mode are wrong.</li>
-    <li>The data is one snapshot from October 2023. Prices, categories and competition have changed since then.</li>
-    <li>The price chart shows how the model reacts, not what would really happen to your sales.</li>
+    <li>Reviews are partly a result of sales, so “Already on sale” is partly circular and cannot be used for a brand-new product.</li>
+    <li>Grocery and Health &amp; Personal Care are almost always “high-demand” in our data. That is partly because of which listings show a sales figure, not proof that these products sell well.</li>
+    <li>The data is one snapshot from October 2023. The price chart and the reasons show how the model behaves, not cause and effect.</li>
   </ul>
 </section>
 </main>
@@ -125,50 +175,137 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-let META = null, mode = "A";
+let META = null, mode = "A", EX = [], currentEx = null, timer = null, seq = 0;
 
 function pct(x) { return (x * 100).toFixed(1) + "%"; }
 function money(x) { return "£" + Number(x).toFixed(2); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 
 async function init() {
-  try {
-    META = await (await fetch("/api/meta")).json();
-  } catch (e) { $("err").textContent = "Could not reach the server."; return; }
+  try { META = await (await fetch("/api/meta")).json(); }
+  catch (e) { $("err").textContent = "Could not reach the server."; return; }
   const sel = $("category");
-  META.categories.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
-  sel.addEventListener("change", updateTypical);
-  updateTypical();
-  renderMetrics();
+  META.categories.forEach(c => { const o = el("option", "", c); o.value = c; sel.appendChild(o); });
+  const first = META.categories.includes("Grocery") ? META.categories.find(c => c !== "Grocery" && c !== "Health & Personal Care") : META.categories[0];
+  sel.value = first; setTypicalPrice();
+  META.review_buttons.forEach(([label, v]) => {
+    const b = el("button", "chip", label); b.type = "button"; b.dataset.v = v;
+    b.addEventListener("click", () => { $("reviews").value = v; syncChips(); changed(); });
+    $("revButtons").appendChild(b);
+  });
+  syncChips(); renderMetrics();
+  if (META.has_examples) {
+    try { EX = await (await fetch("/api/examples")).json(); $("demoBox").style.display = "block"; } catch (e) { /* demo mode off */ }
+  }
+  predict();
 }
 
-function updateTypical() {
+function setTypicalPrice() {
   const c = $("category").value, t = META.typical_price[c];
   $("typical").textContent = t ? "Typical price in this category: " + money(t) : "";
+  if (t) $("price").value = t;
 }
-
+function syncChips() {
+  const v = Number($("reviews").value);
+  document.querySelectorAll("#revButtons .chip").forEach(b => b.classList.toggle("on", Number(b.dataset.v) === v));
+}
 function renderMetrics() {
   const box = $("metrics"); box.innerHTML = "";
   [["A", "Before listing"], ["B", "Already on sale"]].forEach(([k, label]) => {
     const m = META.models[k]; if (!m) return;
-    const d = document.createElement("div");
-    d.innerHTML = "<span class='note'>" + label + "</span>" +
-      "<b>PR-AUC " + m.metrics.pr_auc.toFixed(3) + "</b>" +
-      "<span class='note'>ROC-AUC " + m.metrics.roc_auc.toFixed(3) + "<br>Precision " + m.metrics.precision.toFixed(2) +
-      ", recall " + m.metrics.recall.toFixed(2) + "</span>";
+    const d = el("div");
+    d.innerHTML = "<span class='note'>" + label + "</span><b>PR-AUC " + m.metrics.pr_auc.toFixed(3) + "</b>" +
+      "<span class='note'>F1 " + m.metrics.f1.toFixed(3) + "<br>Precision " + m.metrics.precision.toFixed(2) + ", recall " + m.metrics.recall.toFixed(2) + "</span>";
     box.appendChild(d);
   });
-  const d = document.createElement("div");
-  d.innerHTML = "<span class='note'>Guessing baseline</span><b>PR-AUC " + META.base_rate.toFixed(3) + "</b>" +
-    "<span class='note'>Share of high-demand products in the test set</span>";
+  const d = el("div");
+  d.innerHTML = "<span class='note'>Guessing baseline</span><b>PR-AUC " + META.base_rate.toFixed(3) + "</b><span class='note'>Share of high-demand products in the test set</span>";
   box.appendChild(d);
 }
+
+function changed() { currentEx = null; clearTimeout(timer); timer = setTimeout(predict, 250); }
+$("category").addEventListener("change", () => { setTypicalPrice(); changed(); });
+["price", "title", "stars"].forEach(id => $(id).addEventListener("input", changed));
+$("reviews").addEventListener("input", () => { syncChips(); changed(); });
+$("go").addEventListener("click", () => { clearTimeout(timer); predict(); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "file" && e.target.type !== "search") { clearTimeout(timer); predict(); } });
 
 document.querySelectorAll("input[name=mode]").forEach(r => r.addEventListener("change", () => {
   mode = r.value;
   document.querySelectorAll(".mode").forEach(l => l.classList.toggle("active", l.dataset.mode === mode));
   document.querySelectorAll(".b-only").forEach(e => e.style.display = mode === "B" ? "" : "none");
-  $("result").style.display = "none";
+  if (currentEx) loadExample(currentEx); else predict();
 }));
+
+// ---------- demo mode: real products ----------
+function exSummary(x) { return x.category + " · " + money(x.price) + " · " + Math.round(x.reviews).toLocaleString() + " reviews · Amazon: " + x.bought + "+ bought"; }
+function loadExample(x) {
+  currentEx = x;
+  $("category").value = META.categories.includes(x.category) ? x.category : META.categories[META.categories.length - 1];
+  $("price").value = x.price;
+  $("reviews").value = Math.round(x.reviews); $("stars").value = x.stars; syncChips();
+  $("title").value = "";                                   // the model does not read the name: leave it empty
+  $("titleNote").textContent = "";
+  predict();
+}
+function showList(items) {
+  const box = $("exList"); box.innerHTML = "";
+  items.slice(0, 8).forEach(x => {
+    const b = el("button", "ex-item"); b.type = "button";
+    b.appendChild(document.createTextNode(x.title.length > 90 ? x.title.slice(0, 90) + "…" : x.title));
+    b.appendChild(el("small", "", exSummary(x)));
+    b.addEventListener("click", () => { box.innerHTML = ""; $("search").value = ""; loadExample(x); });
+    box.appendChild(b);
+  });
+}
+$("search").addEventListener("input", () => {
+  const q = $("search").value.trim().toLowerCase();
+  if (q.length < 3) { $("exList").innerHTML = ""; return; }
+  showList(EX.filter(x => x.title.toLowerCase().includes(q)));
+});
+function randomFrom(filter) { const pool = EX.filter(filter); if (pool.length) loadExample(pick(pool)); }
+$("rndAny").addEventListener("click", () => randomFrom(() => true));
+$("rndHigh").addEventListener("click", () => randomFrom(x => x.high_demand === 1));
+$("rndLow").addEventListener("click", () => randomFrom(x => x.high_demand === 0));
+$("rndWrong").addEventListener("click", async () => {       // find an example the current mode gets wrong
+  const tries = EX.slice().sort(() => Math.random() - 0.5).slice(0, 40);
+  for (const x of tries) {
+    const d = await callPredict(bodyFor(x));
+    if (d && d.is_high !== (x.high_demand === 1)) { loadExample(x); return; }
+  }
+  $("err").textContent = "No wrong example found in a quick search. Try again.";
+});
+
+// ---------- prediction ----------
+function bodyFor(x) {
+  return x ? { mode, category: META.categories.includes(x.category) ? x.category : META.categories[META.categories.length - 1],
+               price: x.price, reviews: x.reviews, stars: x.stars }
+           : { mode, title: $("title").value, category: $("category").value, price: $("price").value,
+               reviews: $("reviews").value, stars: $("stars").value };
+}
+async function callPredict(body) {
+  const r = await fetch("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  return r.ok ? d : { error: d.error || "Something went wrong." };
+}
+
+const NAMES = { category: "Category", price: "Price", reviews: "Reviews", title: "Title", stars: "Star rating" };
+function renderWhy(reasons) {
+  const box = $("why"); box.innerHTML = "";
+  const max = Math.max(0.3, ...reasons.map(r => Math.abs(r.contribution)));
+  reasons.forEach(r => {
+    const c = r.contribution, small = Math.abs(c) < 0.05;
+    const line = el("div", "line"), txt = el("div", "txt");
+    const verb = small ? "barely changes the score" : (c > 0 ? "raises the score" : "lowers the score");
+    txt.appendChild(el("b", "", NAMES[r.input] + " (" + r.value + ")"));
+    txt.appendChild(document.createTextNode(" " + verb));
+    const track = el("div", "track"); track.appendChild(el("div", "zero"));
+    const seg = el("div", "seg " + (c >= 0 ? "up" : "down")); seg.style.width = (Math.abs(c) / max * 50) + "%";
+    track.appendChild(seg);
+    line.appendChild(txt); line.appendChild(track); box.appendChild(line);
+  });
+}
 
 function drawChart(points, thr, current) {
   const W = 640, H = 240, L = 46, R = 14, T = 12, B = 34;
@@ -192,31 +329,49 @@ function drawChart(points, thr, current) {
   $("chart").innerHTML = s;
 }
 
-$("go").addEventListener("click", async () => {
+async function predict() {
+  const my = ++seq;
   $("err").textContent = "";
-  const body = { mode, title: $("title").value, category: $("category").value, price: $("price").value,
-                 stars: $("stars").value, reviews: $("reviews").value };
-  $("go").disabled = true;
-  try {
-    const r = await fetch("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const d = await r.json();
-    if (!r.ok) { $("err").textContent = d.error || "Something went wrong."; $("result").style.display = "none"; return; }
-    $("result").style.display = "block";
-    const v = $("verdict");
-    v.textContent = d.is_high ? "Likely high-demand (200+ a month)" : "Not likely high-demand";
-    v.className = "verdict " + (d.is_high ? "high" : "low");
-    $("scoreText").textContent = pct(d.score);
-    $("fill").style.width = Math.min(100, d.score * 100) + "%";
-    $("mark").style.left = Math.min(100, d.threshold * 100) + "%";
-    $("thrLabel").textContent = "cut-off " + pct(d.threshold);
-    const cur = d.what_if[5];
-    drawChart(d.what_if, d.threshold, cur);
-    const lo = d.what_if[0].score, hi = d.what_if[10].score;
-    $("whatifNote").textContent = "Price from " + money(d.what_if[0].price) + " to " + money(d.what_if[10].price) +
-      " moves the score from " + pct(lo) + " to " + pct(hi) + ". Typical price in this category: " + money(d.typical_price) + ".";
-  } catch (e) { $("err").textContent = "Could not reach the server."; }
-  finally { $("go").disabled = false; }
-});
+  let d;
+  try { d = await callPredict(bodyFor(null)); }
+  catch (e) { $("err").textContent = "Could not reach the server."; return; }
+  if (my !== seq) return;                                   // a newer click already replaced this one
+  if (d.error) { $("err").textContent = d.error; $("result").style.display = "none"; return; }
+  $("result").style.display = "block";
+  const v = $("verdict");
+  v.textContent = d.is_high ? "Model says: likely high-demand (200+ a month)" : "Model says: not likely high-demand";
+  v.className = "verdict " + (d.is_high ? "high" : "low");
+  $("scoreText").textContent = pct(d.score);
+  $("fill").style.width = Math.min(100, d.score * 100) + "%";
+  $("mark").style.left = Math.min(100, d.threshold * 100) + "%";
+  $("thrLabel").textContent = "cut-off " + pct(d.threshold);
+
+  const tb = $("truth"); tb.innerHTML = "";
+  if (currentEx) {
+    const truth = currentEx.high_demand === 1, right = truth === d.is_high;
+    const b = el("div", "banner truth " + (right ? "ok" : "wrong"));
+    const t = currentEx.title.length > 110 ? currentEx.title.slice(0, 110) + "…" : currentEx.title;
+    b.appendChild(el("div", "", t));
+    b.appendChild(el("b", "", "Truth: Amazon showed " + currentEx.bought + "+ bought → " + (truth ? "high-demand" : "not high-demand") +
+      "   |   Model: " + (d.is_high ? "high-demand" : "not high-demand") + "   " + (right ? "✓ correct" : "✗ wrong")));
+    tb.appendChild(b); tb.appendChild(el("div", "", "")).style.height = "10px";
+  }
+
+  const ab = $("artefact"); ab.innerHTML = "";
+  if (d.artefact) {
+    ab.appendChild(el("div", "banner warn", "Careful: " + d.artefact + " of listings in this category show 200+ in our data. " +
+      "That is partly because of which listings show a sales figure, so do not read this as “this category sells well”."));
+  }
+  renderWhy(d.reasons);
+  const defs = d.used_defaults.length ? "Typical values were used for: " + d.used_defaults.join(", ") + ". " : "";
+  $("whyNote").textContent = defs + "Bars show how much each input moved the model’s internal score (TreeSHAP, in log-odds). Left = lowers, right = raises. " +
+    "Price includes “price compared with the category’s typical price”. This describes the model, not cause and effect.";
+  $("titleNote").textContent = d.used_defaults.includes("title (typical)") ? "No title given: typical title numbers are used." : "";
+  drawChart(d.what_if, d.threshold, d.what_if[5]);
+  const lo = d.what_if[0].score, hi = d.what_if[10].score;
+  $("whatifNote").textContent = "Price from " + money(d.what_if[0].price) + " to " + money(d.what_if[10].price) +
+    " moves the score from " + pct(lo) + " to " + pct(hi) + ". Typical price in this category: " + money(d.typical_price) + ".";
+}
 
 $("goBatch").addEventListener("click", async () => {
   $("batchErr").textContent = ""; $("batchOk").textContent = "";
