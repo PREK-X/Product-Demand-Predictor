@@ -2,7 +2,7 @@
 
 Run:   python app.py      then open  http://127.0.0.1:5000
 Needs: outputs/models/ (made by the notebook, section 13) and demand_features.py next to this file.
-Optional: outputs/demo_examples.csv (made by make_demo_examples.py) for the "Pick a real product" demo.
+Optional: outputs/demo_examples.csv (real test-set products) for the "Pick a real product" demo.
 
 What changed compared with the first version (the saved models are the SAME, nothing was retrained):
   - Only 2 or 3 inputs are needed. The product title is optional (the model barely uses it).
@@ -25,27 +25,42 @@ from flask import Flask, jsonify, request, send_file, send_from_directory
 from demand_features import FeatureBuilder, build_base_frame  # noqa: F401  (needed to load the saved models)
 
 BASE = Path(__file__).resolve().parent
-MODEL_DIR = BASE / "outputs" / "models"
+import os
+S2_DIR = BASE / "outputs" / "models_s2"
+# Which models to use: the final model "s2" if it exists, else the "report" models.
+# Force the report model with:  MODEL_SET=report python app.py
+_DEFAULT_SET = "s2" if (S2_DIR / "s2_meta.json").exists() else "report"
+MODEL_SET = os.environ.get("MODEL_SET") or _DEFAULT_SET
+MODEL_DIR = {"s2": S2_DIR}.get(MODEL_SET, BASE / "outputs" / "models")
+META_FILE = {"s2": "s2_meta.json"}.get(MODEL_SET, "model_meta.json")
 MAX_BATCH_ROWS = 50_000
 
 STATIC = BASE / "static" if (BASE / "static" / "index.html").exists() else BASE   # index.html may sit next to app.py
 app = Flask(__name__, static_folder=str(STATIC))
 
-if not (MODEL_DIR / "model_meta.json").exists():
-    sys.exit("Models not found in outputs/models/. Run the whole notebook first (section 13 saves them).")
+if not (MODEL_DIR / META_FILE).exists():
+    sys.exit(f"Models not found in {MODEL_DIR}. Run ml_demand_prediction.ipynb (section 13) first.")
 
-META = json.load(open(MODEL_DIR / "model_meta.json"))
+if MODEL_SET == "s2":                # the final model needs s2_model.py next to app.py
+    from s2_model import S2Features, S2Model  # noqa: F401  (needed to load the S2 models)
+META = json.load(open(MODEL_DIR / META_FILE))
 MODELS = {}
 for key, info in META["models"].items():
     pipe = joblib.load(MODEL_DIR / info["file"])
-    final_step = pipe.named_steps["model"]
-    try:                                  # the model was trained on a GPU; predict on the CPU here
-        final_step.set_params(device="cpu")
-    except Exception:
-        pass
+    if not getattr(pipe, "uses_title", False):
+        try:                              # the report model was trained on a GPU; predict on the CPU here
+            pipe.named_steps["model"].set_params(device="cpu")
+        except Exception:
+            pass
     MODELS[key] = pipe
+TITLE_MATTERS = MODEL_SET == "s2"
 
-_fb = MODELS["A"].named_steps["features"]
+
+def get_fb(pipe):
+    return pipe.fb if getattr(pipe, "uses_title", False) else pipe.named_steps["features"]
+
+
+_fb = get_fb(MODELS["A"])
 CATEGORIES = list(_fb.top_cats_)
 TYPICAL_PRICE = {c: round(float(_fb.cat_median_.get(c, _fb.global_median_price_)), 2) for c in CATEGORIES}
 OTHER = "Other (not in this list)"
@@ -91,25 +106,33 @@ def make_base(df):
 def score(mode, df):
     """Return (scores, threshold). df needs: title, category, price, stars, reviews."""
     pipe = MODELS[mode]
-    return pipe.predict_proba(make_base(df))[:, 1], META["models"][mode]["threshold"]
+    base = make_base(df)
+    if getattr(pipe, "uses_title", False):
+        s = pipe.predict_proba(base, df["title"].fillna("").astype(str).values)
+    else:
+        s = pipe.predict_proba(base)[:, 1]
+    return s, META["models"][mode]["threshold"]
 
 
 # ---------- reasons: TreeSHAP grouped by the input the person typed ----------
-def group_of(feature):
-    if feature.startswith("cat_"):
+def group_of(feature):          # which input each feature belongs to (for the reasons shown)
+    if feature.startswith("cat_") or feature == "category_te":
         return "category"
-    if feature in ("log_price", "price_vs_cat_median"):
+    if feature in ("log_price", "price_vs_cat_median", "price_pct_in_cat", "brand_med_log_price"):
         return "price"
-    if feature in ("log_reviews", "has_reviews"):
+    if feature in ("log_reviews", "has_reviews", "reviews_vs_cat", "reviews_pct_in_cat", "brand_med_log_reviews",
+                   "reviews_per_price"):
         return "reviews"
-    if feature in ("stars", "stars_missing"):
+    if feature in ("stars", "stars_missing", "stars_bayes", "stars_x_reviews"):
         return "stars"
-    return "title"
+    return "title"              # title stats, brand_*, text_*, title words
 
 
-def explain(mode, base_row):
+def explain(mode, base_row, title=""):
     """Return {input: contribution in log-odds}. Positive = pushes towards high-demand."""
     pipe = MODELS[mode]
+    if getattr(pipe, "uses_title", False):
+        return pipe.group_contributions(base_row, [title], group_of)
     F = pipe.named_steps["features"].transform(base_row)
     booster = pipe.named_steps["model"].get_booster()
     contrib = booster.predict(xgb.DMatrix(F, feature_names=list(F.columns)), pred_contribs=True)[0]
@@ -151,6 +174,8 @@ def api_meta():
         "review_buttons": REVIEW_BUTTONS,
         "artefact_categories": ARTEFACT_CATEGORIES,
         "has_examples": EXAMPLES is not None,
+        "model_set": MODEL_SET, "title_matters": TITLE_MATTERS, "model_label": META.get("label", "XGBoost"),
+        "importance": {k: v.get("importance") for k, v in META["models"].items()},
         "models": {k: {"name": v["name"], "threshold": v["threshold"], "metrics": v["metrics"]}
                    for k, v in META["models"].items()},
     })
@@ -159,7 +184,7 @@ def api_meta():
 @app.get("/api/examples")
 def api_examples():
     if EXAMPLES is None:
-        return jsonify(error="demo_examples.csv not found. Run make_demo_examples.py first."), 404
+        return jsonify(error="outputs/demo_examples.csv not found."), 404
     rows = []
     for i, r in EXAMPLES.iterrows():
         rows.append({"id": int(i), "title": str(r["title"]), "category": str(r["category"]), "price": float(r["price"]),
@@ -195,11 +220,12 @@ def api_predict():
     scores, thr = score(mode, df)
     s = float(scores[factors.index(1.0)])
 
-    contrib = explain(mode, make_base(df.iloc[[factors.index(1.0)]]))
+    contrib = explain(mode, make_base(df.iloc[[factors.index(1.0)]]), title)
     shown = ["category", "price"] + (["reviews"] if mode == "B" else [])
-    if title:
+    if title or TITLE_MATTERS:
         shown.append("title")
-    values = {"category": category, "price": f"£{price:,.2f}", "reviews": f"{int(reviews):,}", "title": "your title"}
+    values = {"category": category, "price": f"£{price:,.2f}", "reviews": f"{int(reviews):,}",
+              "title": "your title" if title else "no title given"}
     reasons = [{"input": k, "value": values[k], "contribution": contrib[k]} for k in shown]
     reasons.sort(key=lambda r: -abs(r["contribution"]))
     used_defaults = ["stars (typical)" if mode == "B" and blank(d.get("stars")) and reviews > 0 else None,
@@ -272,14 +298,14 @@ def warm_up():
     for mode in MODELS:
         t = time.perf_counter()
         score(mode, probe)
-        explain(mode, make_base(probe))
+        explain(mode, make_base(probe), "")
         print(f"  model {mode} ready, one prediction + reasons took {(time.perf_counter() - t) * 1000:.0f} ms")
 
 
 if __name__ == "__main__":
-    print("Loading done. Warming up...")
+    print(f"Loading done. Model set: {MODEL_SET} ({META.get('label', 'XGBoost')}). Warming up...")
     warm_up()
     print("Demo examples:", f"{len(EXAMPLES)} real test-split products" if EXAMPLES is not None
-          else "NOT FOUND (run make_demo_examples.py to enable 'Pick a real product')")
+          else "NOT FOUND (outputs/demo_examples.csv is needed for the demo mode)")
     print("Open http://127.0.0.1:5000 in your browser (Ctrl+C to stop).")
     app.run(host="127.0.0.1", port=5000, debug=False)

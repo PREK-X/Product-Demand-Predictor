@@ -1,0 +1,5 @@
+mode,rows,n,pr_auc,base_rate
+A,title also in train,297,0.5636,0.2997
+A,new title,31966,0.7079,0.3322
+B,title also in train,297,0.5899,0.2997
+B,new title,31966,0.7605,0.3322
