@@ -1,0 +1,150 @@
+{
+  "target": "bought in last month >= 200",
+  "high_demand_threshold": 200,
+  "base_rate": 0.331897219725382,
+  "model_set": "s2",
+  "label": "LightGBM + title words + brand/text stacking",
+  "test_index_hash": "64015a7e843f",
+  "models": {
+    "A": {
+      "file": "model_A_s2.joblib",
+      "name": "LightGBM + title words + brand/text stacking",
+      "experiment": "A: listing-only",
+      "threshold": 0.44585179528018326,
+      "metrics": {
+        "accuracy": 0.7010817344946223,
+        "precision": 0.5391752577319587,
+        "recall": 0.6837878221890176,
+        "f1": 0.6029314888010541,
+        "roc_auc": 0.7786301918791199,
+        "pr_auc": 0.7067412410227972
+      },
+      "val_pr_auc": 0.7047576892497478,
+      "blocks": [
+        "te",
+        "text_lr"
+      ],
+      "raw_tfidf": true,
+      "params": {
+        "learning_rate": 0.021138128828094058,
+        "num_leaves": 197,
+        "min_child_samples": 23,
+        "subsample": 0.831261142176991,
+        "colsample_bytree": 0.34936886087152874,
+        "reg_lambda": 0.2778331300797557,
+        "reg_alpha": 0.1537592023548176,
+        "subsample_freq": 1,
+        "max_depth": 24
+      },
+      "cv_note": "CV mean diff +0.0028 (sd 0.0005): tuned params KEPT",
+      "trees": [
+        447,
+        571,
+        373
+      ],
+      "importance": {
+        "category": 0.718,
+        "title": 0.491,
+        "price": 0.101
+      }
+    },
+    "B": {
+      "file": "model_B_s2.joblib",
+      "name": "LightGBM + title words + brand/text stacking",
+      "experiment": "B: listing + feedback",
+      "threshold": 0.4667849509031869,
+      "metrics": {
+        "accuracy": 0.7528128196385953,
+        "precision": 0.6111065940320352,
+        "recall": 0.7019051176690325,
+        "f1": 0.6533663667579432,
+        "roc_auc": 0.8272083940215312,
+        "pr_auc": 0.7592503253912102
+      },
+      "val_pr_auc": 0.7595340470144057,
+      "blocks": [
+        "te",
+        "ordinal"
+      ],
+      "raw_tfidf": true,
+      "params": {
+        "learning_rate": 0.0266778878006907,
+        "num_leaves": 205,
+        "min_child_samples": 30,
+        "subsample": 0.9695303487517939,
+        "colsample_bytree": 0.50693173236317,
+        "reg_lambda": 3.732198938799339,
+        "reg_alpha": 0.038637864966461266,
+        "subsample_freq": 1,
+        "max_depth": 24
+      },
+      "cv_note": "CV mean diff +0.0010 (sd 0.0005): tuned params KEPT",
+      "trees": [
+        420,
+        369,
+        587
+      ],
+      "importance": {
+        "category": 0.723,
+        "reviews": 0.592,
+        "title": 0.482,
+        "price": 0.163,
+        "stars": 0.072
+      }
+    }
+  },
+  "depth_search": {
+    "A": [
+      {
+        "max_depth": 24,
+        "val_pr_auc": 0.70435,
+        "shap_error": 6.024106040669608e-07,
+        "trees": 447
+      },
+      {
+        "max_depth": 16,
+        "val_pr_auc": 0.70282,
+        "shap_error": 7.746388011042882e-07,
+        "trees": 408
+      },
+      {
+        "max_depth": 12,
+        "val_pr_auc": 0.70221,
+        "shap_error": 9.745058235921533e-07,
+        "trees": 408
+      },
+      {
+        "max_depth": 8,
+        "val_pr_auc": 0.70045,
+        "shap_error": 8.862569362833028e-07,
+        "trees": 1023
+      }
+    ],
+    "B": [
+      {
+        "max_depth": 24,
+        "val_pr_auc": 0.75938,
+        "shap_error": 6.900490170380635e-07,
+        "trees": 420
+      },
+      {
+        "max_depth": 16,
+        "val_pr_auc": 0.75837,
+        "shap_error": 5.552607058589842e-07,
+        "trees": 551
+      },
+      {
+        "max_depth": 12,
+        "val_pr_auc": 0.75774,
+        "shap_error": 5.809810579293639e-07,
+        "trees": 732
+      },
+      {
+        "max_depth": 8,
+        "val_pr_auc": 0.75699,
+        "shap_error": 8.233217201336629e-07,
+        "trees": 996
+      }
+    ]
+  }
+}

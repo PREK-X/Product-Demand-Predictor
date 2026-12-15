@@ -1,0 +1,19 @@
+experiment,model,metric,value,ci_low,ci_high
+A: listing-only,S2,pr_auc,0.7067,0.6985,0.7146
+A: listing-only,S2,roc_auc,0.7786,0.7735,0.7841
+A: listing-only,S2,f1,0.6029,0.5956,0.6097
+A: listing-only,S1,pr_auc,0.688,0.6791,0.6959
+A: listing-only,S1,roc_auc,0.762,0.7564,0.7676
+A: listing-only,S1,f1,0.5867,0.5789,0.5939
+A: listing-only,Report XGBoost,pr_auc,0.6554,0.6467,0.6632
+A: listing-only,Report XGBoost,roc_auc,0.727,0.7208,0.7329
+A: listing-only,Report XGBoost,f1,0.5557,0.5479,0.5627
+B: listing + feedback,S2,pr_auc,0.7593,0.7517,0.7664
+B: listing + feedback,S2,roc_auc,0.8272,0.8226,0.832
+B: listing + feedback,S2,f1,0.6534,0.6459,0.6604
+B: listing + feedback,S1,pr_auc,0.7499,0.7422,0.7574
+B: listing + feedback,S1,roc_auc,0.8197,0.8149,0.8245
+B: listing + feedback,S1,f1,0.6502,0.6433,0.6572
+B: listing + feedback,Report XGBoost,pr_auc,0.733,0.7252,0.7404
+B: listing + feedback,Report XGBoost,roc_auc,0.8027,0.7974,0.8081
+B: listing + feedback,Report XGBoost,f1,0.6305,0.6229,0.637

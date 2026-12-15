@@ -1,0 +1,28 @@
+{
+  "A": {
+    "params": {
+      "learning_rate": 0.021138128828094058,
+      "num_leaves": 197,
+      "min_child_samples": 23,
+      "subsample": 0.831261142176991,
+      "colsample_bytree": 0.34936886087152874,
+      "reg_lambda": 0.2778331300797557,
+      "reg_alpha": 0.1537592023548176,
+      "subsample_freq": 1
+    },
+    "cv_note": "CV mean diff +0.0028 (sd 0.0005): tuned params KEPT"
+  },
+  "B": {
+    "params": {
+      "learning_rate": 0.0266778878006907,
+      "num_leaves": 205,
+      "min_child_samples": 30,
+      "subsample": 0.9695303487517939,
+      "colsample_bytree": 0.50693173236317,
+      "reg_lambda": 3.732198938799339,
+      "reg_alpha": 0.038637864966461266,
+      "subsample_freq": 1
+    },
+    "cv_note": "CV mean diff +0.0010 (sd 0.0005): tuned params KEPT"
+  }
+}

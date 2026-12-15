@@ -18,12 +18,14 @@ Five models (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGB
 ## Files
 | File | What it is |
 |---|---|
-| `ml_demand_prediction.ipynb` | The whole experiment: cleaning, features, tuning, evaluation, charts, saved models |
-| `demand_features.py` | Feature code shared by the notebook and the web app |
-| `app.py`, `static/index.html` | Web app (Flask) that predicts demand for a product or a CSV list |
-| `outputs/` | Results tables, figures and the saved models (`outputs/models/`) |
+| `ml_demand_prediction.ipynb` | Course report: cleaning, EDA, 5 models compared (A and B), charts, saved report model. Saved results are shown in the notebook. |
+| `final_model.ipynb` | **Final model**: data loading and split, features, training, threshold, test results, what drives predictions, how features and settings were chosen |
+| `demand_features.py` | Basic features (price, title stats, top categories, stars/reviews). The saved models need this file to load. |
+| `s2_model.py` | Final model features (brand/category rate, text score, title words) and model wrapper. The saved final model needs this file to load. |
+| `app.py`, `static/index.html` | Web app (Flask) that predicts demand for one product or a CSV list |
+| `outputs/` | Results, figures, saved models (`models/` = report, `models_s2/` = final), final model results (`s2_results/`), demo products |
+| `sample_products.csv` | 60 real test-set products to upload in the web app (last two columns are the true answers) |
 | `requirements.txt` | Python packages |
-| `make_demo_examples.py` | Builds `outputs/demo_examples.csv` (real test-set products for the app demo) |
 
 ## Reproduce the results
 1. Download the dataset from Kaggle: **Amazon UK Products Dataset 2023** by *asaniczka*. Unzip it and put the CSV next to the notebook. The notebook expects `amz_uk_processed_data.csv`; change `DATA_PATH` if your file name is different. The dataset is not in this repository because it is about 600 MB.
@@ -38,13 +40,24 @@ Five models (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGB
    - All random seeds are fixed (`SEED = 42`). XGBoost uses the GPU if it can, otherwise the CPU.
    - Results are written to `outputs/`.
 
+## Final model
+LightGBM + title words + brand/text stacking (see `final_model.ipynb`):
+- title words (TF-IDF), out-of-fold brand and category rates (target encoding)
+- A: a stacked text score; B: a sales-level text score
+- settings tuned with Optuna and confirmed with 5-fold CV; every feature block had to beat the noise level on validation rows
+
+Test PR-AUC: A **0.707** (report 0.655), B **0.759** (report 0.733). Accuracy: A 70.1%, B 75.3%.
+`final_model.ipynb` loads the saved model by default (`TRAIN = False`, about 1 minute); `TRAIN = True` retrains it (20-30 minutes).
+The first run builds a data cache in `outputs/cache/` from the Kaggle CSV (not in the repository).
+
 ## Run the web app
-After the notebook has finished (it saves the models in `outputs/models/`):
-Optional, for the demo mode with real test products: `python make_demo_examples.py` (needs the Kaggle CSV and `outputs/test_predictions.npz`).
 ```bash
-python app.py
+python app.py                    # final model (outputs/models_s2)
+MODEL_SET=report python app.py   # report model (outputs/models)
 ```
 Open http://127.0.0.1:5000 in your browser. You can predict one product or upload a CSV with the columns `category` and `price` (plus `reviews` for the 'Already on sale' mode). `title` and `stars` are optional.
+Demo mode uses real test-set products from `outputs/demo_examples.csv`.
+To try the CSV upload, use `sample_products.csv`: the downloaded `predictions.csv` shows each prediction next to the real answer (about 77% correct in mode A, 80% in mode B).
 
 ## Honest limits
 - The label only exists for the 7% of listings where Amazon shows a sales figure.
